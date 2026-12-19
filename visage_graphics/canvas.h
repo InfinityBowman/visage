@@ -456,8 +456,25 @@ namespace visage {
 
     template<typename T1, typename T2>
     void image(const Image& image, const T1& x, const T2& y) {
+      if (image.raw) {
+        addImage(image, pixels(x), pixels(y), image.width, image.height);
+        return;
+      }
+
       int w = std::round(pixels(image.width));
       int h = std::round(pixels(image.height));
+      addImage({ image.data, image.data_size, w, h }, pixels(x), pixels(y));
+    }
+
+    template<typename T1, typename T2, typename T3, typename T4>
+    void image(const Image& image, const T1& x, const T2& y, const T3& width, const T4& height) {
+      if (image.raw) {
+        addImage(image, pixels(x), pixels(y), pixels(width), pixels(height));
+        return;
+      }
+
+      int w = std::round(pixels(width));
+      int h = std::round(pixels(height));
       addImage({ image.data, image.data_size, w, h }, pixels(x), pixels(y));
     }
 
@@ -835,8 +852,12 @@ namespace visage {
     }
 
     void addImage(const Image& image, float x, float y) {
-      addShape(ImageWrapper(state_.clamp, state_.brush, state_.x + x, state_.y + y, image.width,
-                            image.height, image, imageAtlas()));
+      addImage(image, x, y, image.width, image.height);
+    }
+
+    void addImage(const Image& image, float x, float y, float width, float height) {
+      addShape(ImageWrapper(state_.clamp, state_.brush, state_.x + x, state_.y + y, width, height,
+                            image, imageAtlas()));
     }
 
     void addGraphLine(const GraphData& data, float x, float y, float width, float height, float thickness) {

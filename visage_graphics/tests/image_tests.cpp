@@ -135,6 +135,86 @@ TEST_CASE("Canvas skips images without image data", "[graphics]") {
   REQUIRE(screenshot.sample(25, 5).hexRed() == 0);
 }
 
+TEST_CASE("Canvas draws raw images and uploads a new revision again", "[graphics]") {
+  std::vector<unsigned char> texels(4 * 4 * 4);
+  auto fill = [&](unsigned char red, unsigned char blue) {
+    for (int i = 0; i < 4 * 4; ++i) {
+      texels[i * 4] = red;
+      texels[i * 4 + 1] = 0;
+      texels[i * 4 + 2] = blue;
+      texels[i * 4 + 3] = 0xff;
+    }
+  };
+
+  Image image(texels.data(), static_cast<int>(texels.size()), 4, 4);
+  image.raw = true;
+
+  auto draw = [&](Canvas& canvas) {
+    canvas.clearDrawnShapes();
+    canvas.setColor(0xff000000);
+    canvas.fill(0, 0, canvas.width(), canvas.height());
+    canvas.setColor(0xffffffff);
+    canvas.image(image, 2, 2);
+    canvas.image(image, 10, 0, 20, 10);
+    return canvas.takeScreenshot();
+  };
+
+  Canvas canvas;
+  canvas.setWindowless(30, 10);
+  fill(0xff, 0);
+  const Screenshot& red = draw(canvas);
+  REQUIRE(red.sample(3, 3).hexRed() == 0xff);
+  REQUIRE(red.sample(3, 3).hexBlue() == 0);
+  REQUIRE(red.sample(7, 7).hexRed() == 0);
+  REQUIRE(red.sample(20, 5).hexRed() == 0xff);
+
+  fill(0, 0xff);
+  image.revision = 1;
+  const Screenshot& blue = draw(canvas);
+  REQUIRE(blue.sample(3, 3).hexBlue() == 0xff);
+  REQUIRE(blue.sample(3, 3).hexRed() == 0);
+  REQUIRE(blue.sample(20, 5).hexBlue() == 0xff);
+}
+
+TEST_CASE("Canvas cuts a clamped stretched image without squeezing it", "[graphics]") {
+  static const unsigned char kTexels[] = { 255, 0, 0,   255, 0,   255, 0,   255,
+                                           0,   0, 255, 255, 255, 255, 255, 255 };
+  Image image(kTexels, sizeof(kTexels), 4, 1);
+  image.raw = true;
+
+  auto draw = [&](float clamp_left, float clamp_right) {
+    Canvas canvas;
+    canvas.setWindowless(100, 40);
+    canvas.setColor(0xff000000);
+    canvas.fill(0, 0, canvas.width(), canvas.height());
+    canvas.setClampBounds(clamp_left, 0, clamp_right - clamp_left, 40);
+    canvas.setColor(0xffffffff);
+    canvas.image(image, 0, 0, 80, 20);
+    return canvas.takeScreenshot();
+  };
+
+  SECTION("Cut on the left") {
+    const Screenshot& cut = draw(50, 100);
+    const Color white = cut.sample(70, 10);
+    REQUIRE(white.hexRed() > 0xc0);
+    REQUIRE(white.hexGreen() > 0xc0);
+    REQUIRE(white.hexBlue() > 0xc0);
+    const Color blue = cut.sample(52, 10);
+    REQUIRE(blue.hexRed() < 0x40);
+    REQUIRE(blue.hexBlue() > 0xc0);
+  }
+
+  SECTION("Cut on the right") {
+    const Screenshot& cut = draw(0, 30);
+    const Color red = cut.sample(10, 10);
+    REQUIRE(red.hexRed() > 0xc0);
+    REQUIRE(red.hexGreen() < 0x40);
+    const Color green = cut.sample(27, 10);
+    REQUIRE(green.hexGreen() > 0xc0);
+    REQUIRE(green.hexRed() < 0x40);
+  }
+}
+
 TEST_CASE("Regions draw untinted images and white shapes until a color is set", "[graphics]") {
   static constexpr int kSize = 20;
   std::vector<unsigned char> magenta = solidTga(kSize, kSize, 0xffff00ff);
