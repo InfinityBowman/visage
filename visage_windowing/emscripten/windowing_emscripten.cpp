@@ -174,6 +174,34 @@ namespace visage {
     return nullptr;
   }
 
+  std::unique_ptr<Window> createOverlayWindow(const Dimension& width, const Dimension& height,
+                                              void* parent_handle) {
+    float scale = defaultDpiScale();
+    int display_width = scale * EM_ASM_INT({ return window.innerWidth; });
+    int display_height = scale * EM_ASM_INT({ return window.innerHeight; });
+    return std::make_unique<WindowEmscriptenOverlay>(width.compute(scale, display_width, display_height),
+                                                     height.compute(scale, display_width, display_height),
+                                                     scale, static_cast<const char*>(parent_handle));
+  }
+
+  WindowEmscriptenOverlay::WindowEmscriptenOverlay(int width, int height, float scale, std::string selector) :
+      Window(width, height), selector_(std::move(selector)) {
+    setOverlay(true);
+    setDpiScale(scale);
+    windowContentsResized(width, height);
+  }
+
+  void WindowEmscriptenOverlay::windowContentsResized(int width, int height) {
+    emscripten_set_element_css_size(selector_.c_str(), width / dpiScale(), height / dpiScale());
+    emscripten_set_canvas_element_size(selector_.c_str(), width, height);
+  }
+
+  IPoint WindowEmscriptenOverlay::maxWindowDimensions() const {
+    int display_width = EM_ASM_INT({ return screen.width; });
+    int display_height = EM_ASM_INT({ return screen.height; });
+    return { display_width, display_height };
+  }
+
   void showMessageBox(std::string title, std::string message) {
     EM_ASM({ alert(UTF8ToString($0)); }, message.c_str());
   }

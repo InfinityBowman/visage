@@ -75,6 +75,14 @@ namespace visage {
     showWindow(false);
   }
 
+  void ApplicationWindow::showOverlay(void* parent_window) {
+    VISAGE_ASSERT(width() && height());
+    removeFromWindow();
+    window_ = createOverlayWindow(Dimension::nativePixels(nativeWidth()),
+                                  Dimension::nativePixels(nativeHeight()), parent_window);
+    showWindow(false);
+  }
+
   void ApplicationWindow::show(const Dimension& width, const Dimension& height) {
     show({}, {}, width, height);
   }

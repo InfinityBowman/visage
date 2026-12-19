@@ -267,6 +267,7 @@ namespace visage::gpu {
 
   struct Init {
     RendererType type = RendererType::Noop;
+    void* window = nullptr;
     void* display = nullptr;
     bool wayland = false;
     bool vsync = true;

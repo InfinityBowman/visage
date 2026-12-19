@@ -70,6 +70,7 @@ namespace visage {
 
     void show();
     void show(void* parent_window);
+    void showOverlay(void* parent_window);
     void show(const Dimension& width, const Dimension& height, void* parent_window);
     void show(const Dimension& width, const Dimension& height);
     void show(const Dimension& x, const Dimension& y, const Dimension& width, const Dimension& height);

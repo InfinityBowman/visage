@@ -1089,6 +1089,13 @@ namespace visage {
   }
 
   LRESULT WindowWin32::handleWindowProc(HWND hwnd, UINT msg, WPARAM w_param, LPARAM l_param) {
+    if (isOverlay()) {
+      if (msg == WM_NCHITTEST)
+        return HTTRANSPARENT;
+      if (msg == WM_MOUSEACTIVATE)
+        return MA_NOACTIVATE;
+    }
+
     switch (msg) {
     case WM_PAINT: {
       if (v_blank_thread_ == nullptr)
@@ -1565,6 +1572,15 @@ namespace visage {
     return std::make_unique<WindowWin32>(bounds.width(), bounds.height(), parent_handle);
   }
 
+  std::unique_ptr<Window> createOverlayWindow(const Dimension& width, const Dimension& height,
+                                              void* parent_handle) {
+    HWND parent = static_cast<HWND>(parent_handle);
+    DpiAwareness dpi_awareness;
+    HMONITOR monitor = MonitorFromWindow(parent, MONITOR_DEFAULTTONEAREST);
+    IBounds bounds = boundsInMonitor(monitor, dpi_awareness.dpiScale(parent), 0, 0, width, height);
+    return std::make_unique<WindowWin32>(bounds.width(), bounds.height(), parent_handle, true);
+  }
+
   WindowWin32::WindowWin32(int x, int y, int width, int height, Decoration decoration) :
       Window(width, height), decoration_(decoration) {
     static constexpr int kWindowFlags = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX |
@@ -1604,9 +1620,11 @@ namespace visage {
     finishWindowSetup();
   }
 
-  WindowWin32::WindowWin32(int width, int height, void* parent_handle) : Window(width, height) {
+  WindowWin32::WindowWin32(int width, int height, void* parent_handle, bool overlay) :
+      Window(width, height) {
     static constexpr int kWindowFlags = WS_CHILD;
 
+    setOverlay(overlay);
     DpiAwareness dpi_awareness;
 
     registerWindowClass();
@@ -1626,12 +1644,14 @@ namespace visage {
     setDpiScale(dpi_awareness.dpiScale(window_handle_));
     SetWindowLongPtr(window_handle_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
 
-    if (!SetWindowSubclass(parent_handle_, pluginParentWindowProc, reinterpret_cast<UINT_PTR>(this),
-                           reinterpret_cast<DWORD_PTR>(this))) {
-      VISAGE_LOG("Error subclassing plugin parent window");
-    }
+    if (!overlay) {
+      if (!SetWindowSubclass(parent_handle_, pluginParentWindowProc,
+                             reinterpret_cast<UINT_PTR>(this), reinterpret_cast<DWORD_PTR>(this))) {
+        VISAGE_LOG("Error subclassing plugin parent window");
+      }
 
-    event_hooks_ = std::make_unique<EventHooks>();
+      event_hooks_ = std::make_unique<EventHooks>();
+    }
     finishWindowSetup();
   }
 
@@ -1639,6 +1659,10 @@ namespace visage {
     NativeWindowLookup::instance().addWindow(this);
 
     UpdateWindow(window_handle_);
+    if (isOverlay() && drag_drop_target_) {
+      drag_drop_target_->Release();
+      drag_drop_target_ = nullptr;
+    }
     if (drag_drop_target_ && RegisterDragDrop(window_handle_, drag_drop_target_) != S_OK)
       VISAGE_LOG("Error registering for drag and drop, file drops are disabled");
 
@@ -1651,7 +1675,7 @@ namespace visage {
       drag_drop_target_->Release();
     }
 
-    if (parent_handle_)
+    if (parent_handle_ && !isOverlay())
       RemoveWindowSubclass(parent_handle_, pluginParentWindowProc, reinterpret_cast<UINT_PTR>(this));
 
     NativeWindowLookup::instance().removeWindow(this);
@@ -1682,6 +1706,12 @@ namespace visage {
   }
 
   void WindowWin32::show(int show_flag) {
+    if (isOverlay()) {
+      ShowWindow(window_handle_, SW_SHOWNA);
+      handleWindowShown();
+      return;
+    }
+
     ShowWindow(window_handle_, show_flag);
     SetFocus(window_handle_);
 

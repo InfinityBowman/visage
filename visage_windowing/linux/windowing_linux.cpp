@@ -145,6 +145,11 @@ namespace visage {
     return createPluginWindowX11(width, height, parent_handle);
   }
 
+  std::unique_ptr<Window> createOverlayWindow(const Dimension& width, const Dimension& height,
+                                              void* parent_handle) {
+    return createPluginWindow(width, height, parent_handle);
+  }
+
   void* headlessWindowHandle() {
     return nullptr;
   }

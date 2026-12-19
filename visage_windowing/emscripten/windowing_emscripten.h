@@ -24,6 +24,8 @@
 #if VISAGE_EMSCRIPTEN
 #include "windowing.h"
 
+#include <string>
+
 namespace visage {
   class WindowEmscripten : public Window {
   public:
@@ -61,6 +63,27 @@ namespace visage {
     int mouse_x_ = 0;
     int mouse_y_ = 0;
     long long start_microseconds_ = 0;
+  };
+
+  class WindowEmscriptenOverlay : public Window {
+  public:
+    WindowEmscriptenOverlay(int width, int height, float scale, std::string selector);
+
+    void* initWindow() const override { return (void*)selector_.c_str(); }
+    void* nativeHandle() const override { return (void*)selector_.c_str(); }
+
+    void runEventLoop() override { }
+    void windowContentsResized(int width, int height) override;
+    void show() override { }
+    void showMaximized() override { }
+    void hide() override { }
+    void close() override { }
+    bool isShowing() const override { return true; }
+    void setWindowTitle(const std::string& title) override { }
+    IPoint maxWindowDimensions() const override;
+
+  private:
+    std::string selector_;
   };
 }
 

@@ -65,6 +65,7 @@ namespace visage {
 
     gpu::Init init;
     init.type = gpu::defaultRendererType();
+    init.window = model_window_;
     init.display = display_;
     init.wayland = wayland_display_;
     init.color_managed = color_managed_;

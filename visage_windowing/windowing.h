@@ -241,6 +241,10 @@ namespace visage {
     std::string startDragDropSource();
     void cleanupDragDropSource();
     void setVisible(bool visible) { visible_ = visible; }
+    bool isOverlay() const { return overlay_; }
+
+  protected:
+    void setOverlay(bool overlay) { overlay_ = overlay; }
 
   private:
     static constexpr int kDoubleClickDistance = 2;
@@ -262,6 +266,7 @@ namespace visage {
     float dpi_scale_ = 1.0f;
     bool visible_ = true;
     bool mouse_relative_mode_ = false;
+    bool overlay_ = false;
     int client_width_ = 0;
     int client_height_ = 0;
 
@@ -290,6 +295,8 @@ namespace visage {
                                        Window::Decoration decoration_style = Window::Decoration::Native);
   std::unique_ptr<Window> createPluginWindow(const Dimension& width, const Dimension& height,
                                              void* parent_handle);
+  std::unique_ptr<Window> createOverlayWindow(const Dimension& width, const Dimension& height,
+                                              void* parent_handle);
 
   inline std::unique_ptr<Window> createWindow(const Dimension& width, const Dimension& height,
                                               Window::Decoration decoration_style = Window::Decoration::Native) {

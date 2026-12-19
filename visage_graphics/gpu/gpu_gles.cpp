@@ -155,14 +155,14 @@ namespace visage::gpu {
         attributes.enableExtensionsByDefault = true;
         attributes.majorVersion = 2;
         attributes.minorVersion = 0;
-        context_ = emscripten_webgl_create_context(kCanvas, &attributes);
+        context_ = emscripten_webgl_create_context(canvas(), &attributes);
         if (context_ <= 0)
           return false;
       }
       if (emscripten_is_webgl_context_lost(context_) ||
           emscripten_webgl_make_context_current(context_) != EMSCRIPTEN_RESULT_SUCCESS)
         return false;
-      emscripten_set_webglcontextlost_callback(kCanvas, this, true, contextLost);
+      emscripten_set_webglcontextlost_callback(canvas(), this, true, contextLost);
 
       bool color_buffer_float = emscripten_webgl_enable_extension(context_,
                                                                   "EXT_color_buffer_float");
@@ -209,7 +209,7 @@ namespace visage::gpu {
       if (context_ <= 0)
         return;
 
-      emscripten_set_webglcontextlost_callback(kCanvas, nullptr, true, nullptr);
+      emscripten_set_webglcontextlost_callback(canvas(), nullptr, true, nullptr);
 
       for (Texture& texture : textures_) {
         if (texture.used)
@@ -809,6 +809,10 @@ namespace visage::gpu {
       }
       }
       glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    }
+
+    const char* canvas() const {
+      return init_.window ? static_cast<const char*>(init_.window) : kCanvas;
     }
 
     Init init_;

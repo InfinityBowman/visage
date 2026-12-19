@@ -534,4 +534,54 @@ TEST_CASE("Win32 plugin windows report their new size when their parent's DPI ch
   editor.removeFromWindow();
 }
 
+TEST_CASE("Win32 overlay windows leave input to the host and draw only when called",
+          "[integration]") {
+  class CountingFrame : public Frame {
+  public:
+    void draw(Canvas& canvas) override {
+      draws++;
+      canvas.setColor(0xff00ff00);
+      canvas.fill(0, 0, width(), height());
+    }
+
+    int draws = 0;
+  };
+
+  HostWindow parent(kHost, 200, 100);
+  REQUIRE(parent.hwnd);
+  ShowWindow(parent.hwnd, SW_SHOWNOACTIVATE);
+  WNDPROC original_proc = windowProc(parent.hwnd);
+
+  {
+    CountingFrame frame;
+    ApplicationWindow overlay;
+    overlay.setWindowDimensions(Dimension::nativePixels(200), Dimension::nativePixels(100));
+    overlay.addChild(&frame);
+    frame.setBounds(overlay.localBounds());
+    overlay.showOverlay(parent.hwnd);
+    REQUIRE(overlay.window());
+    REQUIRE(overlay.window()->isOverlay());
+    HWND hwnd = static_cast<HWND>(overlay.window()->nativeHandle());
+    CHECK(GetParent(hwnd) == parent.hwnd);
+    CHECK(IsWindowVisible(hwnd));
+    CHECK(GetFocus() != hwnd);
+    CHECK(SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(50, 50)) == HTTRANSPARENT);
+    CHECK(SendMessageW(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
+    CHECK(windowProc(parent.hwnd) == original_proc);
+
+    pump(30);
+    int drawn = frame.draws;
+    frame.redraw();
+    pump(200);
+    CHECK(frame.draws == drawn);
+
+    overlay.window()->drawCallback(1.0);
+    CHECK(frame.draws == drawn + 1);
+
+    overlay.removeChild(&frame);
+  }
+
+  CHECK(windowProc(parent.hwnd) == original_proc);
+}
+
 #endif

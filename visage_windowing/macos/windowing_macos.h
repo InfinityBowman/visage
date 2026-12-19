@@ -68,6 +68,7 @@ namespace visage {
 @property bool has_focus;
 @property CFTimeInterval frame_target_time;
 @property CFTimeInterval render_time;
+@property bool overlay;
 
 - (instancetype)initWithFrame:(NSRect)frame_rect inWindow:(visage::WindowMac*)window;
 - (void)dragEndedAtScreenPoint:(NSPoint)screen_point;
@@ -89,7 +90,7 @@ namespace visage {
   class WindowMac : public Window {
   public:
     WindowMac(int x, int y, int width, int height, float scale, Decoration decoration);
-    WindowMac(int width, int height, float scale, void* parent_handle);
+    WindowMac(int width, int height, float scale, void* parent_handle, bool overlay = false);
 
     ~WindowMac() override;
 

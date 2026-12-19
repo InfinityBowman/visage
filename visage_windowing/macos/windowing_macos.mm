@@ -620,7 +620,13 @@ static constexpr double kMaxDrawLead = 0.6;
 }
 
 - (BOOL)acceptsFirstResponder {
-  return YES;
+  return !self.overlay;
+}
+
+- (NSView*)hitTest:(NSPoint)point {
+  if (self.overlay)
+    return nil;
+  return [super hitTest:point];
 }
 
 - (void)setFocused:(bool)focused {
@@ -1133,9 +1139,11 @@ static constexpr double kMaxDrawLead = 0.6;
   [self setFocused:false];
 
   if (new_window) {
-    [new_window setAcceptsMouseMovedEvents:YES];
-    [new_window setIgnoresMouseEvents:NO];
-    [new_window makeFirstResponder:self];
+    if (!self.overlay) {
+      [new_window setAcceptsMouseMovedEvents:YES];
+      [new_window setIgnoresMouseEvents:NO];
+      [new_window makeFirstResponder:self];
+    }
     if (self.visage_window)
       self.visage_window->setParentWindow(new_window);
 
@@ -1164,7 +1172,7 @@ static constexpr double kMaxDrawLead = 0.6;
       [self.display_link invalidate];
       self.display_link = nil;
     }
-    else if (self.display_link == nil) {
+    else if (self.display_link == nil && !self.overlay) {
       VisageDisplayLinkTarget* target = [[VisageDisplayLinkTarget alloc] init];
       target.view = self;
       CADisplayLink* link = [self displayLinkWithTarget:target
@@ -1479,6 +1487,13 @@ namespace visage {
     return std::make_unique<WindowMac>(bounds.width(), bounds.height(), scale, parent_handle);
   }
 
+  std::unique_ptr<Window> createOverlayWindow(const Dimension& width, const Dimension& height,
+                                              void* parent_handle) {
+    float scale = 1.0f;
+    IBounds bounds = computeWindowBoundsWithScale({}, {}, width, height, scale);
+    return std::make_unique<WindowMac>(bounds.width(), bounds.height(), scale, parent_handle, true);
+  }
+
   WindowMac::WindowMac(int x, int y, int width, int height, float scale, Decoration decoration) :
       Window(width, height), decoration_(decoration) {
     setDpiScale(scale);
@@ -1495,8 +1510,9 @@ namespace visage {
     createWindow();
   }
 
-  WindowMac::WindowMac(int width, int height, float scale, void* parent_handle) :
+  WindowMac::WindowMac(int width, int height, float scale, void* parent_handle, bool overlay) :
       Window(width, height) {
+    setOverlay(overlay);
     setDpiScale(scale);
     parent_view_ = (__bridge NSView*)parent_handle;
     CGRect view_frame = CGRectMake(0.0f, 0.0f, width / scale, height / scale);
@@ -1505,6 +1521,14 @@ namespace visage {
     view_delegate_ = [[VisageAppViewDelegate alloc] initWithWindow:this];
     view_.delegate = view_delegate_;
     view_.allow_quit = false;
+    view_.overlay = overlay;
+    if (overlay) {
+      view_.paused = YES;
+      [view_ unregisterDraggedTypes];
+      for (NSTrackingArea* area in [view_.trackingAreas copy])
+        [view_ removeTrackingArea:area];
+      view_.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    }
     [parent_view_ addSubview:view_];
 
     NativeWindowLookup::instance().addWindow(this);
@@ -1586,14 +1610,19 @@ namespace visage {
       return;
 
     window_handle_ = window;
-    [window_handle_ makeFirstResponder:view_];
-    [NSApp activateIgnoringOtherApps:YES];
+    if (!isOverlay()) {
+      [window_handle_ makeFirstResponder:view_];
+      [NSApp activateIgnoringOtherApps:YES];
+    }
     resetBackingScale();
   }
 
   void WindowMac::resetBackingScale() {
-    if (window_handle_)
+    if (window_handle_) {
       setDpiScale([window_handle_ backingScaleFactor]);
+      if (isOverlay())
+        view_.layer.contentsScale = dpiScale();
+    }
   }
 
   void WindowMac::windowContentsResized(int width, int height) {
