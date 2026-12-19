@@ -176,6 +176,33 @@ TEST_CASE("Canvas draws raw images and uploads a new revision again", "[graphics
   REQUIRE(blue.sample(20, 5).hexBlue() == 0xff);
 }
 
+TEST_CASE("Canvas filters a stretched image's edges without darkening them", "[graphics]") {
+  static const unsigned char kTexels[] = { 0xff, 0, 0, 0xff, 0, 0, 0, 0 };
+
+  auto draw = [](bool premultiplied) {
+    Image image(kTexels, sizeof(kTexels), 2, 1);
+    image.raw = true;
+    image.premultiplied = premultiplied;
+    Canvas canvas;
+    canvas.setWindowless(80, 20);
+    canvas.setColor(0xff000000);
+    canvas.fill(0, 0, 80, 20);
+    canvas.setColor(0xffffffff);
+    canvas.image(image, 0, 0, 80, 20);
+    return canvas.takeScreenshot();
+  };
+
+  for (bool premultiplied : { false, true }) {
+    INFO("premultiplied " << premultiplied);
+    const Screenshot& screenshot = draw(premultiplied);
+    REQUIRE(screenshot.sample(20, 10).hexRed() >= 0xf0);
+    REQUIRE(screenshot.sample(60, 10).hexRed() <= 0x10);
+    unsigned int middle = screenshot.sample(40, 10).hexRed();
+    REQUIRE(middle >= 0x70);
+    REQUIRE(middle <= 0x90);
+  }
+}
+
 TEST_CASE("Canvas cuts a clamped stretched image without squeezing it", "[graphics]") {
   static const unsigned char kTexels[] = { 255, 0, 0,   255, 0,   255, 0,   255,
                                            0,   0, 255, 255, 255, 255, 255, 255 };

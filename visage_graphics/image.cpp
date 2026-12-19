@@ -167,14 +167,31 @@ namespace visage {
     image->h = rect.h;
   }
 
+  void ImageAtlas::uploadRgba(const unsigned char* data, bool premultiplied,
+                              const PackedRect& packed_rect) const {
+    if (data_type_ != DataType::RGBA8 || premultiplied) {
+      texture_->updateTexture(data, packed_rect.x, packed_rect.y, packed_rect.w, packed_rect.h);
+      return;
+    }
+
+    int size = packed_rect.w * packed_rect.h * 4;
+    std::unique_ptr<unsigned char[]> result = std::make_unique<unsigned char[]>(size);
+    for (int i = 0; i < size; i += 4) {
+      int alpha = data[i + 3];
+      for (int c = 0; c < 3; ++c)
+        result[i + c] = static_cast<unsigned char>((data[i + c] * alpha + 127) / 255);
+      result[i + 3] = static_cast<unsigned char>(alpha);
+    }
+    texture_->updateTexture(result.get(), packed_rect.x, packed_rect.y, packed_rect.w, packed_rect.h);
+  }
+
   void ImageAtlas::updateImage(const PackedImageRect* image) const {
     if (texture_ == nullptr || !gpu::isValid(texture_->handle()))
       return;
 
     PackedRect packed_rect = atlas_map_.rectForId(image);
     if (image->image.raw) {
-      texture_->updateTexture(image->image.data, packed_rect.x, packed_rect.y, packed_rect.w,
-                              packed_rect.h);
+      uploadRgba(image->image.data, image->image.premultiplied, packed_rect);
       return;
     }
     if (image->image.data == nullptr || image->image.data_size <= 0)
@@ -184,15 +201,14 @@ namespace visage {
     if (decodeImage(image->image.data, image->image.data_size, decoded)) {
       unsigned char* image_data = decoded.data;
       if (decoded.width == packed_rect.w && decoded.height == packed_rect.h)
-        texture_->updateTexture(image_data, packed_rect.x, packed_rect.y, packed_rect.w, packed_rect.h);
+        uploadRgba(image_data, false, packed_rect);
       else {
         int size = packed_rect.w * packed_rect.h * numChannels();
         std::unique_ptr<unsigned char[]> resampled = std::make_unique<unsigned char[]>(size);
         stbir_resize_uint8_srgb(image_data, decoded.width, decoded.height,
                                 decoded.width * numChannels(), resampled.get(), packed_rect.w,
                                 packed_rect.h, packed_rect.w * numChannels(), STBIR_RGBA);
-        texture_->updateTexture(resampled.get(), packed_rect.x, packed_rect.y, packed_rect.w,
-                                packed_rect.h);
+        uploadRgba(resampled.get(), false, packed_rect);
       }
     }
     else

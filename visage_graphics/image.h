@@ -38,6 +38,7 @@ namespace visage {
     int width = 0;
     int height = 0;
     bool raw = false;
+    bool premultiplied = false;
     unsigned long long revision = 0;
 
     bool operator==(const Image& other) const {
@@ -269,6 +270,7 @@ namespace visage {
 
     void resize();
     void loadImageRect(PackedImageRect* image) const;
+    void uploadRgba(const unsigned char* data, bool premultiplied, const PackedRect& packed_rect) const;
     void updateImage(const PackedImageRect* image) const;
 
     void removeImage(const Image& image) {
