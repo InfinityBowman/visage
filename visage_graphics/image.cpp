@@ -145,7 +145,7 @@ namespace visage {
   }
 
   void ImageAtlas::resize() {
-    clearStaleImages();
+    removeStaleImages();
 
     int last_width = atlas_map_.width();
     int last_height = atlas_map_.height();

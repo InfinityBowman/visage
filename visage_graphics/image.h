@@ -232,12 +232,21 @@ namespace visage {
     PackedImage addImage(const Image& image, bool force_update = false);
     PackedImage addData(const unsigned char* data, int width, int height = 1);
     void clearStaleImages() {
-      for (const auto& stale : stale_images_) {
-        images_.erase(stale.first);
-        atlas_map_.removeRect(stale.second);
-        references_.erase(stale.first);
-      }
-      stale_images_.clear();
+      if (stale_images_.empty())
+        return;
+
+      removeStaleImages();
+
+      static constexpr long long kMinShrinkArea = 1024 * 1024;
+      long long area = static_cast<long long>(atlas_map_.width()) * atlas_map_.height();
+      if (area <= kMinShrinkArea)
+        return;
+
+      long long used = 0;
+      for (const auto& image : images_)
+        used += static_cast<long long>(image.second->w + kImageBuffer) * (image.second->h + kImageBuffer);
+      if (used * 4 < area)
+        resize();
     }
 
     int width() const { return atlas_map_.width(); }
@@ -249,6 +258,15 @@ namespace visage {
     int bytesPerChannel() const { return data_type_ == DataType::Float32 ? 4 : 1; }
 
   private:
+    void removeStaleImages() {
+      for (const auto& stale : stale_images_) {
+        images_.erase(stale.first);
+        atlas_map_.removeRect(stale.second);
+        references_.erase(stale.first);
+      }
+      stale_images_.clear();
+    }
+
     void resize();
     void loadImageRect(PackedImageRect* image) const;
     void updateImage(const PackedImageRect* image) const;

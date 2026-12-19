@@ -257,3 +257,52 @@ TEST_CASE("Regions draw untinted images and white shapes until a color is set", 
     REQUIRE(shape_pixel.hexBlue() == 0xff);
   }
 }
+
+TEST_CASE("Image atlas shrinks once most of its images are no longer drawn", "[graphics]") {
+  std::vector<unsigned char> texels(256 * 256 * 4, 0x80);
+  ImageAtlas atlas(ImageAtlas::DataType::RGBA8);
+  std::vector<ImageAtlas::PackedImage> drawn;
+  for (int i = 0; i < 80; ++i) {
+    Image image(texels.data(), static_cast<int>(texels.size()), 256, 256);
+    image.raw = true;
+    image.revision = i;
+    drawn.push_back(atlas.addImage(image));
+  }
+  long long grown = static_cast<long long>(atlas.width()) * atlas.height();
+  REQUIRE(grown >= 80LL * 256 * 256);
+
+  drawn.erase(drawn.begin() + 2, drawn.end());
+  atlas.clearStaleImages();
+  long long kept = static_cast<long long>(atlas.width()) * atlas.height();
+  REQUIRE(kept * 4 <= grown);
+  REQUIRE(kept >= 2LL * 256 * 256);
+}
+
+TEST_CASE("Canvas draws the images left after the image atlas shrinks", "[graphics]") {
+  static constexpr int kSize = 256;
+  std::vector<std::vector<unsigned char>> texels;
+  for (int i = 0; i < 40; ++i)
+    texels.emplace_back(kSize * kSize * 4, static_cast<unsigned char>(i == 0 ? 0xff : 0x10));
+
+  auto raw = [&](int i) {
+    Image image(texels[i].data(), static_cast<int>(texels[i].size()), kSize, kSize);
+    image.raw = true;
+    return image;
+  };
+
+  Canvas canvas;
+  canvas.setWindowless(kSize, kSize);
+  canvas.setColor(0xffffffff);
+  for (int i = 0; i < 40; ++i)
+    canvas.image(raw(i), 0, 0);
+  canvas.submit();
+  long long grown = static_cast<long long>(canvas.imageAtlas()->width()) * canvas.imageAtlas()->height();
+
+  canvas.clearDrawnShapes();
+  canvas.setColor(0xffffffff);
+  canvas.image(raw(0), 0, 0);
+  const Screenshot& screenshot = canvas.takeScreenshot();
+  long long kept = static_cast<long long>(canvas.imageAtlas()->width()) * canvas.imageAtlas()->height();
+  REQUIRE(kept * 4 <= grown);
+  REQUIRE(screenshot.sample(kSize / 2, kSize / 2).hexRed() == 0xff);
+}
