@@ -3642,3 +3642,37 @@ TEST_CASE("Dithering leaves no flat patches in a gentle gradient", "[graphics]")
   REQUIRE(flatTiles(false) > 0);
   REQUIRE(flatTiles(true) == 0);
 }
+
+TEST_CASE("Erase then lay replaces what a shape covers", "[graphics]") {
+  static constexpr int kSize = 200;
+  const Color half_green(0.5f, 0.0f, 1.0f, 0.0f);
+
+  auto draw = [&](bool over_red, bool replace) {
+    Canvas canvas;
+    canvas.setWindowless(kSize, kSize);
+    if (over_red) {
+      canvas.setColor(0xffff0000);
+      canvas.fill(0, 0, kSize, kSize);
+    }
+    if (replace) {
+      canvas.setBlendMode(BlendMode::Erase);
+      canvas.setColor(0xffffffff);
+      canvas.circle(50, 50, 100);
+      canvas.setBlendMode(BlendMode::Lay);
+    }
+    canvas.setColor(half_green);
+    canvas.circle(50, 50, 100);
+    canvas.setBlendMode(BlendMode::Alpha);
+    return canvas.takeScreenshot();
+  };
+
+  const Color expected = draw(false, false).sample(100, 100);
+  REQUIRE(draw(true, false).sample(100, 100).hexRed() > 0x40);
+
+  const Screenshot replaced = draw(true, true);
+  const Color center = replaced.sample(100, 100);
+  REQUIRE(center.toARGB() == expected.toARGB());
+  const Color outside = replaced.sample(10, 10);
+  REQUIRE(outside.hexRed() == 0xff);
+  REQUIRE(outside.hexAlpha() == 0xff);
+}

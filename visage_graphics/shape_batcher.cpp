@@ -63,6 +63,10 @@ namespace visage {
           .blendEquation(gpu::BlendOp::ReverseSubtract);
     case BlendMode::MaskMult:
       return RenderState::write(gpu::kWriteRGBA).blendFunc(BlendFactor::Zero, BlendFactor::SrcAlpha);
+    case BlendMode::Erase:
+      return RenderState::write(gpu::kWriteRGBA).blendFunc(BlendFactor::Zero, BlendFactor::InvSrcAlpha);
+    case BlendMode::Lay:
+      return RenderState::write(gpu::kWriteRGBA).blendFunc(BlendFactor::One, BlendFactor::One);
     }
 
     VISAGE_ASSERT(false);

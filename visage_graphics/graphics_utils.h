@@ -49,6 +49,8 @@ namespace visage {
     MaskAdd,
     MaskRemove,
     MaskMult,
+    Erase,
+    Lay,
   };
 
   static constexpr int kVerticesPerQuad = 4;
