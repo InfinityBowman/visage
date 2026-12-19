@@ -3676,3 +3676,23 @@ TEST_CASE("Erase then lay replaces what a shape covers", "[graphics]") {
   REQUIRE(outside.hexRed() == 0xff);
   REQUIRE(outside.hexAlpha() == 0xff);
 }
+
+TEST_CASE("GPU stats count texture and render target memory", "[graphics]") {
+  Canvas canvas;
+  canvas.setWindowless(64, 32);
+  canvas.setColor(0xff000000);
+  canvas.fill(0, 0, 64, 32);
+  canvas.takeScreenshot();
+  REQUIRE(gpu::getStats()->render_target_bytes >= 64 * 32 * 4);
+
+  int64_t texture_bytes = gpu::getStats()->texture_bytes;
+  std::vector<uint8_t> texels(16 * 16 * 8, 0);
+  {
+    Texture texture(16, 16, Texture::Format::RGBA16F);
+    texture.setData(texels.data());
+    REQUIRE(gpu::isValid(texture.handle()));
+    REQUIRE(gpu::getStats()->texture_bytes == texture_bytes + 16 * 16 * 8);
+  }
+  gpu::frame();
+  REQUIRE(gpu::getStats()->texture_bytes == texture_bytes);
+}

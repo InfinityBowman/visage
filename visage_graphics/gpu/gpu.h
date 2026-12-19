@@ -225,6 +225,8 @@ namespace visage::gpu {
     int num_draws = 0;
     int num_computes = 0;
     int num_views = 0;
+    int64_t texture_bytes = 0;
+    int64_t render_target_bytes = 0;
     int width = 0;
     int height = 0;
     double cpu_frame_ms = 0.0;

@@ -598,6 +598,17 @@ namespace visage::gpu {
     stats.num_buffers = context->buffers.numUsed();
     stats.num_shaders = context->shaders.numUsed();
     stats.num_programs = context->programs.numUsed();
+    stats.texture_bytes = 0;
+    stats.render_target_bytes = 0;
+    context->textures.forEach([&](uint16_t idx) {
+      const TextureEntry& entry = context->textures[idx];
+      int64_t bytes = static_cast<int64_t>(entry.desc.width) * entry.desc.height *
+                      formatBytes(entry.desc.format);
+      if (entry.owned_by_frame_buffer || (entry.desc.flags & kTextureRenderTarget))
+        stats.render_target_bytes += bytes;
+      else
+        stats.texture_bytes += bytes;
+    });
     return &stats;
   }
 
