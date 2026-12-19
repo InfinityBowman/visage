@@ -772,6 +772,16 @@ namespace visage {
     setTexture<Uniforms::kGradient>(0, layer.gradientAtlas()->colorTextureHandle());
     setColorMult(layer);
     setOriginFlipUniform(layer.bottomLeftOrigin());
+    for (const auto& [name, values] : shader->uniforms()) {
+      int count = static_cast<int>(values.size() / 4);
+      gpu::setUniform(UniformCache::uniformHandle(name.c_str(), UniformCache::Vec4, count),
+                      values.data(), count);
+    }
+    for (const auto& [stage, bound] : shader->textures()) {
+      if (bound.texture)
+        gpu::setTexture(stage, UniformCache::uniformHandle(bound.sampler.c_str(), UniformCache::Sampler),
+                        bound.texture->handle(), gpu::kSamplerPoint | gpu::kSamplerClamp);
+    }
     submitBlended(shader->state(), submit_pass,
                   ProgramCache::programHandle(shader->vertexShader(), shader->fragmentShader()));
   }

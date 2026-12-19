@@ -2776,6 +2776,77 @@ TEST_CASE("Shader backdrop effects sample what's behind the frame", "[integratio
   }
 }
 
+TEST_CASE("Custom shaders read their own uniforms and textures", "[integration]") {
+  static const unsigned char kTexels[] = { 0xff, 0, 0, 0xff, 0, 0, 0xff, 0xff };
+  Texture texture(2, 1, Texture::Format::RGBA8);
+  texture.setData(kTexels);
+  Shader shader(Rectangle::vertexShader(), test_shaders::fs_test_shader_texture, BlendMode::Alpha);
+  float tint[] = { 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
+  shader.setUniform("u_tint", tint, 2);
+  shader.setTexture(2, "s_values", &texture);
+
+  auto draw = [&](Canvas& canvas) {
+    canvas.clearDrawnShapes();
+    canvas.setColor(0xff000000);
+    canvas.fill(0, 0, 80, 40);
+    canvas.shader(&shader, 0, 0, 80, 40);
+    return canvas.takeScreenshot();
+  };
+
+  auto requireDrawn = [](const Screenshot& screenshot, unsigned int green) {
+    REQUIRE(screenshot.sample(20, 20).hexRed() == 0xff);
+    REQUIRE(screenshot.sample(20, 20).hexGreen() == green);
+    REQUIRE(screenshot.sample(20, 20).hexBlue() == 0x00);
+    REQUIRE(screenshot.sample(60, 20).hexRed() == 0x00);
+    REQUIRE(screenshot.sample(60, 20).hexBlue() == 0xff);
+  };
+
+  {
+    Canvas canvas;
+    canvas.setWindowless(80, 40);
+    requireDrawn(draw(canvas), 0xff);
+
+    tint[1] = 0.0f;
+    shader.setUniform("u_tint", tint, 2);
+    requireDrawn(draw(canvas), 0x00);
+
+    gpu::simulateDeviceLoss();
+    canvas.submit();
+    REQUIRE(texture.hasContents());
+    requireDrawn(draw(canvas), 0x00);
+  }
+
+  Canvas canvas;
+  canvas.setWindowless(80, 40);
+  requireDrawn(draw(canvas), 0x00);
+}
+
+TEST_CASE("Textures that don't keep their data lose it with the GPU device", "[integration]") {
+  static const unsigned char kTexels[] = { 0xff, 0, 0, 0xff, 0, 0, 0xff, 0xff };
+  Texture texture(2, 1, Texture::Format::RGBA8);
+  texture.setData(kTexels, false);
+  Shader shader(Rectangle::vertexShader(), test_shaders::fs_test_shader_texture, BlendMode::Alpha);
+  float tint[] = { 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
+  shader.setUniform("u_tint", tint, 2);
+  shader.setTexture(2, "s_values", &texture);
+
+  Canvas canvas;
+  canvas.setWindowless(80, 40);
+  canvas.shader(&shader, 0, 0, 80, 40);
+  REQUIRE(canvas.takeScreenshot().sample(20, 20).hexRed() == 0xff);
+  REQUIRE(texture.data().empty());
+  REQUIRE(texture.hasContents());
+
+  gpu::simulateDeviceLoss();
+  canvas.submit();
+  REQUIRE_FALSE(texture.hasContents());
+  texture.setData(kTexels, false);
+  REQUIRE(texture.hasContents());
+  canvas.clearDrawnShapes();
+  canvas.shader(&shader, 0, 0, 80, 40);
+  REQUIRE(canvas.takeScreenshot().sample(20, 20).hexRed() == 0xff);
+}
+
 TEST_CASE("Custom shaders read the data drawn with them", "[integration]") {
   Canvas canvas;
   canvas.setWindowless(80, 40);

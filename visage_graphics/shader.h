@@ -22,13 +22,23 @@
 #pragma once
 
 #include "graphics_utils.h"
+#include "texture.h"
 #include "visage_file_embed/embedded_file.h"
+
+#include <map>
+#include <string>
+#include <vector>
 
 namespace visage {
   class Canvas;
 
   class Shader {
   public:
+    struct BoundTexture {
+      std::string sampler;
+      Texture* texture = nullptr;
+    };
+
     Shader() = delete;
     Shader(const EmbeddedFile& vertex_shader, const EmbeddedFile& fragment_shader, BlendMode state) :
         vertex_shader_(vertex_shader), fragment_shader_(fragment_shader), state_(state) { }
@@ -38,9 +48,22 @@ namespace visage {
     const EmbeddedFile& fragmentShader() const { return fragment_shader_; }
     BlendMode state() const { return state_; }
 
+    void setUniform(const std::string& name, const float* values, int count = 1) {
+      uniforms_[name].assign(values, values + count * 4);
+    }
+
+    void setTexture(int stage, const std::string& sampler, Texture* texture) {
+      textures_[stage] = { sampler, texture };
+    }
+
+    const std::map<std::string, std::vector<float>>& uniforms() const { return uniforms_; }
+    const std::map<int, BoundTexture>& textures() const { return textures_; }
+
   private:
     EmbeddedFile vertex_shader_;
     EmbeddedFile fragment_shader_;
     BlendMode state_ = BlendMode::Alpha;
+    std::map<std::string, std::vector<float>> uniforms_;
+    std::map<int, BoundTexture> textures_;
   };
 }

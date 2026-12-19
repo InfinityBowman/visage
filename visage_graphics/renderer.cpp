@@ -26,6 +26,7 @@
 #include "graphics_caches.h"
 #include "post_effects.h"
 #include "shape_batcher.h"
+#include "texture.h"
 #include "visage_utils/string_utils.h"
 
 #if VISAGE_EMSCRIPTEN
@@ -119,6 +120,7 @@ namespace visage {
 
   void Renderer::shutdown() {
     FontCache::releaseTextures();
+    Texture::releaseAll();
     PostEffect::releaseScreenBuffers();
     ProgramCache::release();
     ShaderCache::release();

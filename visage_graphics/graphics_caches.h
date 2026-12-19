@@ -133,8 +133,8 @@ namespace visage {
 
     static UniformCache* instance();
 
-    static gpu::UniformHandle& uniformHandle(const char* name, Type type = Vec4) {
-      return instance()->handle(name, type);
+    static gpu::UniformHandle& uniformHandle(const char* name, Type type = Vec4, int size = 1) {
+      return instance()->handle(name, type, size);
     }
 
     static void release() { instance()->releaseHandles(); }
